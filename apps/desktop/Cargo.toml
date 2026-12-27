@@ -1,0 +1,20 @@
+[package]
+name = "se-generator"
+description = "効果音を作るデスクトップアプリ（試作）"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+cpal = "0.18"
+eframe = { version = "0.38", default-features = false, features = ["default_fonts", "glow"] }
+engine = { path = "../../crates/engine" }
+
+# 画面読み上げへの対応
+[target.'cfg(windows)'.dependencies]
+eframe = { version = "0.38", default-features = false, features = ["accesskit"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+eframe = { version = "0.38", default-features = false, features = ["x11"] }
