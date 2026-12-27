@@ -1,4 +1,4 @@
-//! 音の計算と再生。
+//! パソコンのアプリでの再生。
 //!
 //! 画面、計算、再生はそれぞれ別のスレッドで動く。計算中も画面は止まらない。
 
@@ -9,29 +9,11 @@ use std::sync::mpsc::{Receiver, Sender, SyncSender, channel, sync_channel};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-/// 音を切り替えるときに、前の音を消すまでの時間（ミリ秒）。
-const FADE_MS: u32 = 3;
+use super::{FADE_MS, Preview, Timing};
 
 struct Request {
     sound: Sound,
     changed_at: Instant,
-}
-
-/// 値を変えてから音が鳴るまでの時間。
-#[derive(Clone, Copy, Debug)]
-pub struct Timing {
-    /// 音の計算にかかった時間。
-    pub render: Duration,
-    /// 計算が終わってから、再生に渡るまでの時間。
-    pub handover: Duration,
-    /// 再生に渡してから、スピーカーに届くまでの見込み。
-    pub output: Duration,
-}
-
-impl Timing {
-    pub fn total(&self) -> Duration {
-        self.render + self.handover + self.output
-    }
 }
 
 enum Command {
@@ -45,12 +27,6 @@ struct Voice {
     render: Duration,
     ready_at: Instant,
     started: bool,
-}
-
-/// 波形の表示に使う、できた音。
-pub struct Preview {
-    pub samples: Vec<f32>,
-    pub body_len: usize,
 }
 
 pub struct Audio {

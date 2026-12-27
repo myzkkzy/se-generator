@@ -1,9 +1,9 @@
 //! 色と文字。`docs/design/v1-screens.md`の画面案に合わせる。
 
+use crate::platform;
 use eframe::egui::{
     Color32, Context, CornerRadius, FontData, FontDefinitions, FontFamily, Stroke, Theme,
 };
-use std::path::PathBuf;
 
 pub const BACKGROUND: Color32 = Color32::from_rgb(0xDD, 0xE3, 0xE1);
 pub const PANEL: Color32 = Color32::from_rgb(0xF4, 0xF6, 0xF5);
@@ -14,30 +14,9 @@ pub const SCREEN: Color32 = Color32::from_rgb(0x0F, 0x17, 0x15);
 pub const WAVE: Color32 = Color32::from_rgb(0xFF, 0x8A, 0x4C);
 pub const ACCENT: Color32 = Color32::from_rgb(0xB8, 0x3A, 0x06);
 
-/// パソコンに入っている日本語フォント。先にあるものを優先する。
-fn font_candidates() -> Vec<PathBuf> {
-    let mut list = Vec::new();
-    if let Some(windows) = std::env::var_os("WINDIR") {
-        let fonts = PathBuf::from(windows).join("Fonts");
-        for name in ["YuGothM.ttc", "meiryo.ttc", "msgothic.ttc"] {
-            list.push(fonts.join(name));
-        }
-    }
-    for path in [
-        "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
-        "/usr/share/fonts/opentype/ipafont-gothic/ipag.ttf",
-    ] {
-        list.push(path.into());
-    }
-    list
-}
-
 /// 見た目を設定し、使う日本語フォントの名前を返す。
 pub fn apply(ctx: &Context) -> Option<String> {
-    let found = font_candidates()
-        .into_iter()
-        .find_map(|p| Some((p.file_name()?.to_str()?.to_owned(), std::fs::read(&p).ok()?)));
-    let name = found.map(|(name, data)| {
+    let name = platform::japanese_font().map(|(name, data)| {
         let mut fonts = FontDefinitions::default();
         fonts
             .font_data
