@@ -139,7 +139,7 @@ flowchart TD
 
 ## 未決事項
 
-開発技術は[Tauri 2とRustに決めた](decisions/0001-tech-stack.md)。残りは次の時期までに決める。
+開発技術は[Rustとeguiに決めた](decisions/0001-tech-stack.md)。残りは次の時期までに決める。
 
 | 項目 | 主な選択肢 | 決める時期 |
 | --- | --- | --- |
