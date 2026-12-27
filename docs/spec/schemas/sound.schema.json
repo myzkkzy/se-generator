@@ -1,0 +1,194 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "sound.schema.json",
+  "title": "音ファイル",
+  "type": "object",
+  "properties": {
+    "kind": {
+      "const": "sound"
+    },
+    "format_version": {
+      "title": "形式の版",
+      "const": 1
+    },
+    "sound": {
+      "$ref": "#/$defs/sound"
+    }
+  },
+  "required": [
+    "kind",
+    "format_version",
+    "sound"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "sound": {
+      "title": "音",
+      "type": "object",
+      "properties": {
+        "name": {
+          "title": "名前",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "category": {
+          "title": "分類",
+          "description": "uiはUI音、actionはアクション音、cinematicは演出音。",
+          "enum": [
+            "ui",
+            "action",
+            "cinematic"
+          ]
+        },
+        "synth_version": {
+          "title": "計算方法の版",
+          "description": "音の計算方法を変えるたびに1つ上げる番号。",
+          "const": 1
+        },
+        "seed": {
+          "title": "乱数の種",
+          "description": "ノイズを作る乱数の種。同じ値なら同じノイズになる。",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "params": {
+          "$ref": "#/$defs/params"
+        }
+      },
+      "required": [
+        "name",
+        "category",
+        "synth_version",
+        "seed",
+        "params"
+      ],
+      "additionalProperties": false
+    },
+    "params": {
+      "title": "音の設定",
+      "type": "object",
+      "properties": {
+        "pitch_hz": {
+          "title": "高さ",
+          "description": "鳴り始めの音の高さ（Hz）。大きいほど高い音になる。",
+          "type": "number",
+          "minimum": 60,
+          "maximum": 2700
+        },
+        "duration_sec": {
+          "title": "長さ",
+          "description": "響きを除いた音の長さ（秒）。",
+          "type": "number",
+          "minimum": 0.05,
+          "maximum": 2.5
+        },
+        "brightness": {
+          "title": "明るさ",
+          "description": "0は暗くこもった音、1は明るくはっきりした音。",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "roughness": {
+          "title": "荒さ",
+          "description": "0は澄んだ音、1はざらついた音。ノイズと歪みをまとめて加える。",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "reverb": {
+          "title": "響き",
+          "description": "響きの量。0は響きなし。",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "waveform": {
+          "title": "波形",
+          "description": "元になる波の形。sineは丸い音、triangleは柔らかい音、squareはレトロゲーム風の音、sawtoothは鋭い音。",
+          "enum": [
+            "sine",
+            "triangle",
+            "square",
+            "sawtooth"
+          ]
+        },
+        "pitch_slide_semitones": {
+          "title": "音程のすべり",
+          "description": "鳴り始めから終わりまでに動く音程（半音）。正の値で上がり、負の値で下がる。",
+          "type": "number",
+          "minimum": -30,
+          "maximum": 30
+        },
+        "second_note_semitones": {
+          "title": "2音目の高さ",
+          "description": "途中で切り替わる音程の差（半音）。0は切り替えなし。",
+          "type": "number",
+          "minimum": -12,
+          "maximum": 24
+        },
+        "attack": {
+          "title": "音の立ち上がり",
+          "description": "最大の音量になるまでの時間が、長さに占める割合。0はすぐに立ち上がる。",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 0.7
+        },
+        "decay": {
+          "title": "音の消える速さ",
+          "description": "0はゆっくり消え、1はすぐに消える。",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "noise": {
+          "title": "ノイズの量",
+          "description": "0は波形だけ、1はノイズだけの音。",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "filter_slide_octaves": {
+          "title": "フィルターの動き",
+          "description": "鳴り始めから終わりまでに、明るさの境目が動く幅（オクターブ）。正の値でだんだん明るくなる。",
+          "type": "number",
+          "minimum": -3,
+          "maximum": 3
+        },
+        "distortion": {
+          "title": "歪み",
+          "description": "0は歪みなし、1は強く歪んだ音。",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "reverb_length": {
+          "title": "残響の長さ",
+          "description": "響きが消えるまでの長さ。0は短く、1は長い。響きが0のときは使わない。",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      },
+      "required": [
+        "pitch_hz",
+        "duration_sec",
+        "brightness",
+        "roughness",
+        "reverb",
+        "waveform",
+        "pitch_slide_semitones",
+        "second_note_semitones",
+        "attack",
+        "decay",
+        "noise",
+        "filter_slide_octaves",
+        "distortion",
+        "reverb_length"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

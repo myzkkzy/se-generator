@@ -1,0 +1,26 @@
+{
+  "kind": "sound",
+  "format_version": 1,
+  "sound": {
+    "name": "ジャンプ",
+    "category": "action",
+    "synth_version": 1,
+    "seed": 1,
+    "params": {
+      "pitch_hz": 333.6,
+      "duration_sec": 0.221,
+      "brightness": 0.55,
+      "roughness": 0.05,
+      "reverb": 0.05,
+      "waveform": "square",
+      "pitch_slide_semitones": 13.5,
+      "second_note_semitones": 0,
+      "attack": 0.014,
+      "decay": 0.35,
+      "noise": 0.0,
+      "filter_slide_octaves": 0.0,
+      "distortion": 0.0,
+      "reverb_length": 0.2
+    }
+  }
+}

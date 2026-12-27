@@ -1,0 +1,113 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "project.schema.json",
+  "title": "プロジェクトファイル",
+  "type": "object",
+  "properties": {
+    "kind": {
+      "const": "project"
+    },
+    "format_version": {
+      "title": "形式の版",
+      "const": 1
+    },
+    "name": {
+      "title": "プロジェクト名",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100
+    },
+    "compare": {
+      "title": "A/B比較",
+      "type": "object",
+      "properties": {
+        "active": {
+          "title": "選んでいる方",
+          "enum": [
+            "a",
+            "b"
+          ]
+        },
+        "match_loudness": {
+          "title": "音量をそろえる",
+          "type": "boolean"
+        },
+        "a": {
+          "$ref": "sound.schema.json#/$defs/sound"
+        },
+        "b": {
+          "$ref": "sound.schema.json#/$defs/sound"
+        }
+      },
+      "required": [
+        "active",
+        "match_loudness",
+        "a",
+        "b"
+      ],
+      "additionalProperties": false
+    },
+    "history": {
+      "title": "履歴",
+      "description": "新しい順に並べる。",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/history_item"
+      }
+    }
+  },
+  "required": [
+    "kind",
+    "format_version",
+    "name",
+    "compare",
+    "history"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "history_item": {
+      "title": "履歴の1件",
+      "type": "object",
+      "properties": {
+        "id": {
+          "title": "番号",
+          "description": "プロジェクトの中で重ならない番号。一度使った番号は使い回さない。",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4294967295
+        },
+        "created_at": {
+          "title": "作った日時",
+          "description": "協定世界時（UTC）。例：2026-12-27T03:00:00Z",
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
+        },
+        "origin": {
+          "title": "作り方",
+          "description": "presetはプリセット、randomはランダム生成、variationは「少しだけ変える」、manualは手での調整。",
+          "enum": [
+            "preset",
+            "random",
+            "variation",
+            "manual"
+          ]
+        },
+        "favorite": {
+          "title": "お気に入り",
+          "type": "boolean"
+        },
+        "sound": {
+          "$ref": "sound.schema.json#/$defs/sound"
+        }
+      },
+      "required": [
+        "id",
+        "created_at",
+        "origin",
+        "favorite",
+        "sound"
+      ],
+      "additionalProperties": false
+    }
+  }
+}
