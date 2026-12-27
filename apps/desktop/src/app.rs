@@ -3,19 +3,22 @@
 //! 第1版の画面ではない。画面案に沿った画面は、別に作る。
 
 use crate::audio::{Audio, Preview, Timing};
-use crate::{measure, theme};
+use crate::{measure, platform, theme};
 use eframe::egui::{
     self, Button, CentralPanel, Color32, Frame, Grid, Key, Margin, Panel, Pos2, RichText,
     ScrollArea, Sense, Slider, Stroke, Ui, vec2,
 };
 use engine::{Category, SPECS, Sound, Waveform};
-use std::time::{Duration, Instant};
+use std::time::Duration;
+use web_time::Instant;
 
 /// スライダーを動かしている間に、音を鳴らし直す間隔。
 const REPLAY_INTERVAL: Duration = Duration::from_millis(60);
 /// 自動計測の回数と間隔。
 const TRIALS: usize = 50;
 const TRIAL_INTERVAL: Duration = Duration::from_millis(200);
+/// これより幅が狭いときは、スマホ向けに縦に並べる。
+const NARROW: f32 = 760.0;
 
 pub struct App {
     audio: Result<Audio, String>,
@@ -101,10 +104,9 @@ impl App {
         if self.trials_left == 0 {
             self.result = measure::summary(&self.timings).map(|s| {
                 format!(
-                    "{s}\n出力先: {}\n環境: {} {} / フォント: {}",
+                    "{s}\n出力先: {}\n環境: {} / フォント: {}",
                     self.audio.as_ref().map_or("", |a| &a.output),
-                    std::env::consts::OS,
-                    std::env::consts::ARCH,
+                    platform::environment(),
                     self.font.as_deref().unwrap_or("なし"),
                 )
             });
@@ -120,41 +122,49 @@ impl App {
         }
     }
 
-    fn preset_list(&mut self, ui: &mut Ui) {
-        ui.label(RichText::new("プリセット").strong());
-        ScrollArea::vertical().show(ui, |ui| {
-            ui.set_max_width(ui.available_width() - 10.0);
-            let mut chosen = None;
-            for category in Category::ALL {
-                ui.add_space(6.0);
-                ui.label(
-                    RichText::new(category.label())
-                        .color(theme::MUTED)
-                        .size(13.0),
-                );
+    fn preset_button(&self, p: &Sound, width: f32) -> Button<'static> {
+        let on = p.name == self.sound.name;
+        let (thickness, color) = if on {
+            (2.0, theme::INK)
+        } else {
+            (1.0, theme::LINE)
+        };
+        Button::new(p.name.clone())
+            .fill(Color32::WHITE)
+            .stroke(Stroke::new(thickness, color))
+            .min_size(vec2(width, 30.0))
+    }
+
+    fn preset_list(&mut self, ui: &mut Ui, narrow: bool) {
+        let mut chosen = None;
+        for category in Category::ALL {
+            ui.add_space(6.0);
+            ui.label(
+                RichText::new(category.label())
+                    .color(theme::MUTED)
+                    .size(13.0),
+            );
+            let mut list = |ui: &mut Ui, width: f32| {
                 for p in self.presets.iter().filter(|p| p.category == category) {
-                    let on = p.name == self.sound.name;
-                    let button = Button::new(&p.name)
-                        .fill(Color32::WHITE)
-                        .stroke(Stroke::new(
-                            if on { 2.0 } else { 1.0 },
-                            if on { theme::INK } else { theme::LINE },
-                        ))
-                        .min_size(vec2(ui.available_width(), 30.0));
-                    if ui.add(button).clicked() {
+                    if ui.add(self.preset_button(p, width)).clicked() {
                         chosen = Some(p.clone());
                     }
                 }
+            };
+            if narrow {
+                ui.horizontal_wrapped(|ui| list(ui, 0.0));
+            } else {
+                list(ui, ui.available_width());
             }
-            if let Some(p) = chosen {
-                self.sound = p;
-                self.changed();
-            }
-        });
+        }
+        if let Some(p) = chosen {
+            self.sound = p;
+            self.changed();
+        }
     }
 
-    fn screen(&self, ui: &mut Ui) {
-        let size = vec2(ui.available_width(), 150.0);
+    fn screen(&self, ui: &mut Ui, height: f32) {
+        let size = vec2(ui.available_width(), height);
         let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
         let painter = ui.painter_at(rect);
         painter.rect_filled(rect, 6.0, theme::SCREEN);
@@ -175,7 +185,7 @@ impl App {
     }
 
     fn transport(&mut self, ui: &mut Ui) {
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             let play = Button::new(RichText::new("再生").color(Color32::WHITE))
                 .fill(theme::ACCENT)
                 .min_size(vec2(110.0, 36.0));
@@ -200,41 +210,44 @@ impl App {
             {
                 ui.ctx().copy_text(json);
             }
-            if let Some(p) = &self.preview {
+        });
+        let text = match &self.preview {
+            Some(p) => {
                 let sec = |n: usize| n as f64 / f64::from(engine::SAMPLE_RATE);
-                ui.label(format!(
+                format!(
                     "{}　{:.2} 秒（響きを含めて {:.2} 秒）",
                     self.sound.name,
                     sec(p.body_len),
                     sec(p.samples.len())
-                ));
+                )
             }
-        });
+            None => "プリセットを選ぶと音が鳴ります".to_owned(),
+        };
+        ui.label(text);
     }
 
-    fn params(&mut self, ui: &mut Ui) {
+    fn params(&mut self, ui: &mut Ui, narrow: bool) {
         let mut changed = false;
+        ui.horizontal_wrapped(|ui| {
+            ui.label("波形");
+            for w in Waveform::ALL {
+                let on = w == self.sound.params.waveform;
+                let (text, fill) = if on {
+                    (Color32::WHITE, theme::INK)
+                } else {
+                    (theme::INK, Color32::WHITE)
+                };
+                let button = Button::new(RichText::new(w.label()).color(text)).fill(fill);
+                if ui.add(button).clicked() && !on {
+                    self.sound.params.waveform = w;
+                    changed = true;
+                }
+            }
+        });
         Grid::new("params")
-            .num_columns(4)
+            .num_columns(if narrow { 2 } else { 4 })
             .spacing([14.0, 6.0])
             .show(ui, |ui| {
-                ui.label("波形");
-                ui.horizontal(|ui| {
-                    for w in Waveform::ALL {
-                        let on = w == self.sound.params.waveform;
-                        let (text, fill) = if on {
-                            (Color32::WHITE, theme::INK)
-                        } else {
-                            (theme::INK, Color32::WHITE)
-                        };
-                        let button = Button::new(RichText::new(w.label()).color(text)).fill(fill);
-                        if ui.add(button).clicked() && !on {
-                            self.sound.params.waveform = w;
-                            changed = true;
-                        }
-                    }
-                });
-                ui.end_row();
                 for (i, spec) in SPECS.iter().enumerate() {
                     ui.label(spec.label);
                     let mut value = (spec.get)(&self.sound.params);
@@ -245,7 +258,7 @@ impl App {
                         (spec.set)(&mut self.sound.params, value);
                         changed = true;
                     }
-                    if i % 2 == 1 {
+                    if narrow || i % 2 == 1 {
                         ui.end_row();
                     }
                 }
@@ -256,7 +269,7 @@ impl App {
     }
 
     fn speed(&mut self, ui: &mut Ui) {
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             ui.label(RichText::new("反応の速さ").strong());
             let running = self.trials_left > 0;
             let text = if running {
@@ -286,6 +299,26 @@ impl App {
     }
 }
 
+impl App {
+    /// 波形と再生の操作。
+    fn player(&mut self, ui: &mut Ui, height: f32) {
+        ui.label(
+            RichText::new("試作版：音と操作感を確かめるための画面です")
+                .color(theme::MUTED)
+                .size(13.0),
+        );
+        let problem = match &self.audio {
+            Ok(a) => a.problem(),
+            Err(e) => Some(e.clone()),
+        };
+        if let Some(e) = problem {
+            ui.label(RichText::new(e).color(theme::ACCENT).strong());
+        }
+        self.screen(ui, height);
+        self.transport(ui);
+    }
+}
+
 impl eframe::App for App {
     fn ui(&mut self, ui: &mut Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
@@ -295,29 +328,46 @@ impl eframe::App for App {
         let panel = Frame::new()
             .fill(theme::PANEL)
             .inner_margin(Margin::same(14));
-        Panel::left("presets")
-            .exact_size(210.0)
-            .resizable(false)
-            .frame(panel)
-            .show(ui, |ui| self.preset_list(ui));
-        CentralPanel::default()
-            .frame(panel.fill(theme::BACKGROUND))
-            .show(ui, |ui| {
+        let main = panel.fill(theme::BACKGROUND);
+        if ui.available_width() < NARROW {
+            // 値を変えながら波形を見られるように、上に固定する
+            Panel::top("player").frame(panel).show(ui, |ui| {
+                self.player(ui, 90.0);
+            });
+            CentralPanel::default().frame(main).show(ui, |ui| {
+                ScrollArea::vertical().show(ui, |ui| {
+                    ui.spacing_mut().item_spacing.y = 8.0;
+                    ui.spacing_mut().interact_size.y = 40.0;
+                    ui.spacing_mut().slider_width = (ui.available_width() - 210.0).max(90.0);
+                    self.preset_list(ui, true);
+                    ui.separator();
+                    self.params(ui, true);
+                    ui.separator();
+                    self.speed(ui);
+                    ui.add_space(24.0);
+                });
+            });
+        } else {
+            Panel::left("presets")
+                .exact_size(210.0)
+                .resizable(false)
+                .frame(panel)
+                .show(ui, |ui| {
+                    ui.label(RichText::new("プリセット").strong());
+                    ScrollArea::vertical().show(ui, |ui| {
+                        ui.set_max_width(ui.available_width() - 10.0);
+                        self.preset_list(ui, false);
+                    });
+                });
+            CentralPanel::default().frame(main).show(ui, |ui| {
                 ui.spacing_mut().item_spacing.y = 10.0;
-                let problem = match &self.audio {
-                    Ok(a) => a.problem(),
-                    Err(e) => Some(e.clone()),
-                };
-                if let Some(e) = problem {
-                    ui.label(RichText::new(e).color(theme::ACCENT).strong());
-                }
-                self.screen(ui);
-                self.transport(ui);
+                self.player(ui, 150.0);
                 ui.separator();
-                self.params(ui);
+                self.params(ui, false);
                 ui.separator();
                 self.speed(ui);
             });
+        }
         self.play_if_changed(&ctx);
     }
 }
