@@ -1,0 +1,139 @@
+{
+  "kind": "project",
+  "format_version": 1,
+  "name": "サンプル",
+  "compare": {
+    "active": "a",
+    "match_loudness": true,
+    "a": {
+      "name": "ジャンプ",
+      "category": "action",
+      "synth_version": 1,
+      "seed": 1,
+      "params": {
+        "pitch_hz": 333.6,
+        "duration_sec": 0.221,
+        "brightness": 0.55,
+        "roughness": 0.05,
+        "reverb": 0.05,
+        "waveform": "square",
+        "pitch_slide_semitones": 13.5,
+        "second_note_semitones": 0,
+        "attack": 0.014,
+        "decay": 0.35,
+        "noise": 0.0,
+        "filter_slide_octaves": 0.0,
+        "distortion": 0.0,
+        "reverb_length": 0.2
+      }
+    },
+    "b": {
+      "name": "ジャンプ 2",
+      "category": "action",
+      "synth_version": 1,
+      "seed": 1,
+      "params": {
+        "pitch_hz": 470.0,
+        "duration_sec": 0.221,
+        "brightness": 0.55,
+        "roughness": 0.05,
+        "reverb": 0.05,
+        "waveform": "square",
+        "pitch_slide_semitones": 20.1,
+        "second_note_semitones": 0,
+        "attack": 0.014,
+        "decay": 0.35,
+        "noise": 0.0,
+        "filter_slide_octaves": 0.0,
+        "distortion": 0.0,
+        "reverb_length": 0.2
+      }
+    }
+  },
+  "history": [
+    {
+      "id": 3,
+      "created_at": "2026-12-27T03:02:10Z",
+      "origin": "variation",
+      "favorite": true,
+      "sound": {
+        "name": "ジャンプ 2",
+        "category": "action",
+        "synth_version": 1,
+        "seed": 1,
+        "params": {
+          "pitch_hz": 470.0,
+          "duration_sec": 0.221,
+          "brightness": 0.55,
+          "roughness": 0.05,
+          "reverb": 0.05,
+          "waveform": "square",
+          "pitch_slide_semitones": 20.1,
+          "second_note_semitones": 0,
+          "attack": 0.014,
+          "decay": 0.35,
+          "noise": 0.0,
+          "filter_slide_octaves": 0.0,
+          "distortion": 0.0,
+          "reverb_length": 0.2
+        }
+      }
+    },
+    {
+      "id": 2,
+      "created_at": "2026-12-27T03:01:05Z",
+      "origin": "preset",
+      "favorite": false,
+      "sound": {
+        "name": "ジャンプ",
+        "category": "action",
+        "synth_version": 1,
+        "seed": 1,
+        "params": {
+          "pitch_hz": 333.6,
+          "duration_sec": 0.221,
+          "brightness": 0.55,
+          "roughness": 0.05,
+          "reverb": 0.05,
+          "waveform": "square",
+          "pitch_slide_semitones": 13.5,
+          "second_note_semitones": 0,
+          "attack": 0.014,
+          "decay": 0.35,
+          "noise": 0.0,
+          "filter_slide_octaves": 0.0,
+          "distortion": 0.0,
+          "reverb_length": 0.2
+        }
+      }
+    },
+    {
+      "id": 1,
+      "created_at": "2026-12-27T03:00:00Z",
+      "origin": "preset",
+      "favorite": true,
+      "sound": {
+        "name": "コイン",
+        "category": "action",
+        "synth_version": 1,
+        "seed": 1,
+        "params": {
+          "pitch_hz": 1173.7,
+          "duration_sec": 0.291,
+          "brightness": 0.7,
+          "roughness": 0.0,
+          "reverb": 0.15,
+          "waveform": "square",
+          "pitch_slide_semitones": 0.0,
+          "second_note_semitones": 5,
+          "attack": 0.0,
+          "decay": 0.45,
+          "noise": 0.0,
+          "filter_slide_octaves": 0.0,
+          "distortion": 0.0,
+          "reverb_length": 0.3
+        }
+      }
+    }
+  ]
+}

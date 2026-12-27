@@ -1,0 +1,26 @@
+{
+  "kind": "sound",
+  "format_version": 1,
+  "sound": {
+    "name": "爆発",
+    "category": "action",
+    "synth_version": 1,
+    "seed": 1,
+    "params": {
+      "pitch_hz": 94.8,
+      "duration_sec": 0.94,
+      "brightness": 0.35,
+      "roughness": 0.6,
+      "reverb": 0.45,
+      "waveform": "sawtooth",
+      "pitch_slide_semitones": -12.0,
+      "second_note_semitones": 0,
+      "attack": 0.0,
+      "decay": 0.45,
+      "noise": 0.9,
+      "filter_slide_octaves": -1.2,
+      "distortion": 0.45,
+      "reverb_length": 0.7
+    }
+  }
+}
