@@ -1,0 +1,58 @@
+name: Pages
+
+on:
+  pull_request:
+    paths-ignore: ["docs/**", "**/*.md"]
+  push:
+    branches: [main]
+    paths-ignore: ["docs/**", "**/*.md"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  TARGET: wasm32-unknown-unknown
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup target add "$TARGET"
+      - run: cargo clippy --locked --target "$TARGET" -- -D warnings
+      # stripしたままだと、wasm-bindgenが使える機能を判別できない
+      - run: cargo build --locked --release --target "$TARGET" --package se-generator --config 'profile.release.strip="debuginfo"'
+      - name: Install wasm-bindgen
+        run: |
+          version=$(grep -A1 '^name = "wasm-bindgen"$' Cargo.lock | tail -1 | cut -d'"' -f2)
+          cargo install wasm-bindgen-cli --version "$version" --locked
+      - name: Assemble site
+        run: |
+          wasm-bindgen --target web --no-typescript --remove-name-section --out-dir dist "target/$TARGET/release/se-generator.wasm"
+          cp apps/desktop/web/index.html apps/desktop/assets/NotoSansCJKjp-LICENSE.txt LICENSE dist/
+          ls -l dist
+      - uses: actions/upload-pages-artifact@v5
+        if: github.event_name == 'push'
+        with:
+          path: dist
+
+  # mainに取り込んだときだけ公開する
+  deploy:
+    if: github.event_name == 'push'
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5
