@@ -6,9 +6,9 @@ use crate::audio::{Audio, Preview, Timing};
 use crate::{measure, platform, theme};
 use eframe::egui::{
     self, Button, CentralPanel, Color32, Frame, Grid, Key, Margin, Panel, Pos2, RichText,
-    ScrollArea, Sense, Slider, Stroke, Ui, vec2,
+    ScrollArea, Sense, Slider, Stroke, Ui, Vec2, vec2,
 };
-use engine::{Category, SPECS, Sound, Waveform};
+use engine::{Category, Genre, Preset, SPECS, Sound, Waveform};
 use std::time::Duration;
 use web_time::Instant;
 
@@ -20,10 +20,22 @@ const TRIAL_INTERVAL: Duration = Duration::from_millis(200);
 /// これより幅が狭いときは、スマホ向けに縦に並べる。
 const NARROW: f32 = 760.0;
 
+/// 幅の狭い画面で、下半分に出すもの。
+#[derive(Clone, Copy, PartialEq)]
+enum Page {
+    Choose,
+    Adjust,
+}
+
 pub struct App {
     audio: Result<Audio, String>,
     font: Option<String>,
-    presets: Vec<Sound>,
+    presets: Vec<Preset>,
+    /// 一覧に出しているジャンル。
+    genre: Genre,
+    page: Page,
+    /// 選んだプリセットの位置。値を調整しても、元にした音が分かるように残す。
+    selected: Option<usize>,
     sound: Sound,
     preview: Option<Preview>,
     /// まだ鳴らしていない変更があった時刻。
@@ -38,11 +50,14 @@ impl App {
     pub fn new(ctx: &egui::Context) -> Self {
         let font = theme::apply(ctx);
         let presets = engine::presets();
-        let sound = presets[0].clone();
+        let sound = presets[0].sound.clone();
         Self {
             audio: Audio::open(),
             font,
             presets,
+            genre: Genre::Basic,
+            page: Page::Choose,
+            selected: None,
             sound,
             preview: None,
             changed_at: None,
@@ -122,43 +137,65 @@ impl App {
         }
     }
 
-    fn preset_button(&self, p: &Sound, width: f32) -> Button<'static> {
-        let on = p.name == self.sound.name;
-        let (thickness, color) = if on {
-            (2.0, theme::INK)
-        } else {
-            (1.0, theme::LINE)
+    /// ジャンルを選ぶボタン。選ぶと、下の一覧がそのジャンルの音に替わる。
+    fn genre_tabs(&mut self, ui: &mut Ui, narrow: bool) {
+        let mut tab = |ui: &mut Ui, genre: Genre, size: Vec2| {
+            let button = choice(genre.label(), genre == self.genre).min_size(size);
+            if ui.add(button).clicked() {
+                self.genre = genre;
+            }
         };
-        Button::new(p.name.clone())
-            .fill(Color32::WHITE)
-            .stroke(Stroke::new(thickness, color))
-            .min_size(vec2(width, 30.0))
+        if narrow {
+            // 名前の長さがまちまちなので、列をそろえずに詰めて並べる
+            let size = vec2(56.0, ui.spacing().interact_size.y);
+            ui.horizontal_wrapped(|ui| {
+                ui.spacing_mut().item_spacing = vec2(6.0, 6.0);
+                for genre in Genre::ALL {
+                    tab(ui, genre, size);
+                }
+            });
+        } else {
+            grid(ui, 2, Genre::ALL.len(), |ui, i, size| {
+                tab(ui, Genre::ALL[i], size);
+            });
+        }
     }
 
-    fn preset_list(&mut self, ui: &mut Ui, narrow: bool) {
+    /// 選んでいるジャンルの音の一覧。
+    fn preset_list(&mut self, ui: &mut Ui, columns: usize) {
         let mut chosen = None;
         for category in Category::ALL {
-            ui.add_space(6.0);
+            let list: Vec<(usize, &str)> = self
+                .presets
+                .iter()
+                .enumerate()
+                .filter(|(_, p)| p.genre == self.genre && p.sound.category == category)
+                .map(|(i, p)| (i, p.sound.name.as_str()))
+                .collect();
             ui.label(
                 RichText::new(category.label())
                     .color(theme::MUTED)
                     .size(13.0),
             );
-            let mut list = |ui: &mut Ui, width: f32| {
-                for p in self.presets.iter().filter(|p| p.category == category) {
-                    if ui.add(self.preset_button(p, width)).clicked() {
-                        chosen = Some(p.clone());
-                    }
+            grid(ui, columns, list.len(), |ui, n, size| {
+                let (i, name) = list[n];
+                let (thickness, color) = if self.selected == Some(i) {
+                    (2.0, theme::ACCENT)
+                } else {
+                    (1.0, theme::LINE)
+                };
+                let button = Button::new(RichText::new(name).size(13.5))
+                    .fill(Color32::WHITE)
+                    .stroke(Stroke::new(thickness, color))
+                    .min_size(size);
+                if ui.add(button).clicked() {
+                    chosen = Some(i);
                 }
-            };
-            if narrow {
-                ui.horizontal_wrapped(|ui| list(ui, 0.0));
-            } else {
-                list(ui, ui.available_width());
-            }
+            });
         }
-        if let Some(p) = chosen {
-            self.sound = p;
+        if let Some(i) = chosen {
+            self.selected = Some(i);
+            self.sound = self.presets[i].sound.clone();
             self.changed();
         }
     }
@@ -232,12 +269,7 @@ impl App {
             ui.label("波形");
             for w in Waveform::ALL {
                 let on = w == self.sound.params.waveform;
-                let (text, fill) = if on {
-                    (Color32::WHITE, theme::INK)
-                } else {
-                    (theme::INK, Color32::WHITE)
-                };
-                let button = Button::new(RichText::new(w.label()).color(text)).fill(fill);
+                let button = choice(w.label(), on);
                 if ui.add(button).clicked() && !on {
                     self.sound.params.waveform = w;
                     changed = true;
@@ -299,6 +331,34 @@ impl App {
     }
 }
 
+/// いくつかから1つを選ぶボタン。
+fn choice(label: &str, on: bool) -> Button<'static> {
+    let (text, fill) = if on {
+        (Color32::WHITE, theme::INK)
+    } else {
+        (theme::INK, Color32::WHITE)
+    };
+    Button::new(RichText::new(label.to_owned()).color(text).size(14.0)).fill(fill)
+}
+
+/// 同じ大きさのボタンを、決まった列数で並べる。
+fn grid(ui: &mut Ui, columns: usize, count: usize, mut add: impl FnMut(&mut Ui, usize, Vec2)) {
+    let gap = 6.0;
+    let width = (ui.available_width() - gap * (columns as f32 - 1.0)) / columns as f32;
+    let size = vec2(width.floor(), ui.spacing().interact_size.y);
+    ui.scope(|ui| {
+        ui.spacing_mut().item_spacing = vec2(gap, gap);
+        ui.spacing_mut().button_padding.x = 3.0;
+        for start in (0..count).step_by(columns) {
+            ui.horizontal(|ui| {
+                for i in start..(start + columns).min(count) {
+                    add(ui, i, size);
+                }
+            });
+        }
+    });
+}
+
 impl App {
     /// 波形と再生の操作。
     fn player(&mut self, ui: &mut Ui, height: f32) {
@@ -332,37 +392,64 @@ impl eframe::App for App {
         if ui.available_width() < NARROW {
             // 値を変えながら波形を見られるように、上に固定する
             Panel::top("player").frame(panel).show(ui, |ui| {
-                self.player(ui, 90.0);
+                self.player(ui, 64.0);
+                ui.spacing_mut().interact_size.y = 40.0;
+                let pages = [(Page::Choose, "音を選ぶ"), (Page::Adjust, "調整する")];
+                grid(ui, 2, pages.len(), |ui, i, size| {
+                    let (page, label) = pages[i];
+                    if ui
+                        .add(choice(label, page == self.page).min_size(size))
+                        .clicked()
+                    {
+                        self.page = page;
+                    }
+                });
             });
             CentralPanel::default().frame(main).show(ui, |ui| {
-                ScrollArea::vertical().show(ui, |ui| {
-                    ui.spacing_mut().item_spacing.y = 8.0;
-                    ui.spacing_mut().interact_size.y = 40.0;
-                    ui.spacing_mut().slider_width = (ui.available_width() - 210.0).max(90.0);
-                    self.preset_list(ui, true);
-                    ui.separator();
-                    self.params(ui, true);
-                    ui.separator();
-                    self.speed(ui);
-                    ui.add_space(24.0);
-                });
+                ui.spacing_mut().interact_size.y = 40.0;
+                match self.page {
+                    Page::Choose => {
+                        self.genre_tabs(ui, true);
+                        ui.separator();
+                        ScrollArea::vertical().id_salt("choose").show(ui, |ui| {
+                            ui.spacing_mut().item_spacing.y = 6.0;
+                            self.preset_list(ui, 3);
+                        });
+                    }
+                    Page::Adjust => {
+                        ScrollArea::vertical().id_salt("adjust").show(ui, |ui| {
+                            ui.spacing_mut().item_spacing.y = 8.0;
+                            ui.spacing_mut().slider_width =
+                                (ui.available_width() - 210.0).max(90.0);
+                            self.params(ui, true);
+                            ui.separator();
+                            self.speed(ui);
+                            ui.add_space(24.0);
+                        });
+                    }
+                }
             });
         } else {
             Panel::left("presets")
-                .exact_size(210.0)
+                .exact_size(290.0)
                 .resizable(false)
                 .frame(panel)
                 .show(ui, |ui| {
-                    ui.label(RichText::new("プリセット").strong());
+                    ui.spacing_mut().interact_size.y = 32.0;
+                    ui.label(RichText::new("ジャンル").strong());
+                    self.genre_tabs(ui, false);
+                    ui.separator();
                     ScrollArea::vertical().show(ui, |ui| {
-                        ui.set_max_width(ui.available_width() - 10.0);
-                        self.preset_list(ui, false);
+                        self.preset_list(ui, 2);
                     });
                 });
             CentralPanel::default().frame(main).show(ui, |ui| {
                 ui.spacing_mut().item_spacing.y = 10.0;
                 self.player(ui, 150.0);
                 ui.separator();
+                // 2列に並べるので、名前と数値の幅を除いた残りを分け合う
+                ui.spacing_mut().slider_width =
+                    ((ui.available_width() - 430.0) / 2.0).clamp(90.0, 220.0);
                 self.params(ui, false);
                 ui.separator();
                 self.speed(ui);

@@ -130,7 +130,68 @@ impl Sound {
     }
 }
 
+/// プリセットの棚。音そのものの性質ではないので、音ファイルには保存しない。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Genre {
+    Basic,
+    Retro,
+    SciFi,
+    Fantasy,
+    Horror,
+    Casual,
+    Japanese,
+}
+
+impl Genre {
+    pub const ALL: [Self; 7] = [
+        Self::Basic,
+        Self::Retro,
+        Self::SciFi,
+        Self::Fantasy,
+        Self::Horror,
+        Self::Casual,
+        Self::Japanese,
+    ];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Basic => "基本",
+            Self::Retro => "レトロゲーム",
+            Self::SciFi => "SF",
+            Self::Fantasy => "ファンタジー",
+            Self::Horror => "ホラー",
+            Self::Casual => "ポップ",
+            Self::Japanese => "和風",
+        }
+    }
+}
+
 /// 最初から入っている音。
-pub fn presets() -> Vec<Sound> {
-    serde_json::from_str(include_str!("../presets.json")).expect("presets.jsonはテストで検査済み")
+#[derive(Debug, Clone, PartialEq)]
+pub struct Preset {
+    pub genre: Genre,
+    pub sound: Sound,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Shelf {
+    genre: Genre,
+    sounds: Vec<Sound>,
+}
+
+/// 最初から入っているすべての音。
+pub fn presets() -> Vec<Preset> {
+    let shelves: Vec<Shelf> = serde_json::from_str(include_str!("../presets.json"))
+        .expect("presets.jsonはテストで検査済み");
+    shelves
+        .into_iter()
+        .flat_map(|s| {
+            let genre = s.genre;
+            s.sounds
+                .into_iter()
+                .map(move |sound| Preset { genre, sound })
+        })
+        .collect()
 }

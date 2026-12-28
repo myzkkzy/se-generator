@@ -1,6 +1,6 @@
 //! 設定の形式が、仕様書（docs/spec）どおりかを確かめる。
 
-use engine::{Error, SPECS, Sound, presets};
+use engine::{Category, Error, Genre, SPECS, Sound, presets};
 use serde_json::Value;
 
 const SCHEMA: &str = include_str!("../../../docs/spec/schemas/sound.schema.json");
@@ -52,9 +52,25 @@ fn 端数のある値も正確に保存できる() {
 #[test]
 fn プリセットがそろっていて使える() {
     let all = presets();
-    assert_eq!(all.len(), 24);
-    for s in &all {
-        s.validate().unwrap_or_else(|e| panic!("{}: {e}", s.name));
+    for genre in Genre::ALL {
+        let shelf: Vec<_> = all.iter().filter(|p| p.genre == genre).collect();
+        for category in Category::ALL {
+            let n = shelf
+                .iter()
+                .filter(|p| p.sound.category == category)
+                .count();
+            assert!(n >= 2, "{genre:?} {category:?}: {n}");
+        }
+        for (i, p) in shelf.iter().enumerate() {
+            let s = &p.sound;
+            s.validate()
+                .unwrap_or_else(|e| panic!("{genre:?} {}: {e}", s.name));
+            assert!(
+                shelf[..i].iter().all(|q| q.sound.name != s.name),
+                "{genre:?}に「{}」が2つある",
+                s.name
+            );
+        }
     }
 }
 
