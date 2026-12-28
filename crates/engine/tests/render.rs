@@ -1,10 +1,10 @@
 //! できた音を確かめる。
 
-use engine::{SAMPLE_RATE, SPECS, Sound, Waveform, presets, render, resample};
+use engine::{Genre, Preset, SAMPLE_RATE, SPECS, Sound, Waveform, presets, render, resample};
 use std::f64::consts::TAU;
 
 fn plain(hz: f64, waveform: Waveform) -> Sound {
-    let mut s = presets().remove(0);
+    let mut s = presets().remove(0).sound;
     let p = &mut s.params;
     for spec in &SPECS {
         (spec.set)(p, 0.0_f64.max(spec.min));
@@ -44,7 +44,7 @@ fn fingerprint(samples: &[f32]) -> u64 {
 
 #[test]
 fn すべてのプリセットが音割れせずに鳴る() {
-    for s in presets() {
+    for Preset { sound: s, .. } in presets() {
         let r = render(&s).unwrap();
         let peak = r.samples.iter().fold(0.0_f32, |m, v| m.max(v.abs()));
         assert!((0.89..=0.901).contains(&peak), "{}: {peak}", s.name);
@@ -56,7 +56,7 @@ fn すべてのプリセットが音割れせずに鳴る() {
 fn 範囲の端の値でも壊れない() {
     for spec in &SPECS {
         for v in [spec.min, spec.max] {
-            for mut s in [presets().remove(12), plain(440.0, Waveform::Square)] {
+            for mut s in [presets().remove(12).sound, plain(440.0, Waveform::Square)] {
                 (spec.set)(&mut s.params, v);
                 let r = render(&s).unwrap();
                 assert!(
@@ -86,7 +86,7 @@ fn 入力した長さと音の長さが一致する() {
 
 #[test]
 fn 鳴り始めと鳴り終わりに段差がない() {
-    for s in presets() {
+    for Preset { sound: s, .. } in presets() {
         let x = render(&s).unwrap().samples;
         assert!(x[0].abs() < 0.05, "{} 始め {}", s.name, x[0]);
         assert!(x[x.len() - 1].abs() < 0.01, "{} 終わり", s.name);
@@ -147,9 +147,16 @@ fn 点の数を変えても高さと長さが保たれる() {
 /// 公開後は書き換えず、`SYNTH_VERSION`を上げて古い計算方法を残す。
 #[test]
 fn 計算結果が変わっていない() {
-    let all = presets()
-        .iter()
-        .map(|s| fingerprint(&render(s).unwrap().samples))
-        .fold(0_u64, |h, v| h.rotate_left(7) ^ v);
-    assert_eq!(format!("{all:016x}"), "fd8792c1a4d46276");
+    let combined = |basic: bool| {
+        let hash = presets()
+            .iter()
+            .filter(|p| (p.genre == Genre::Basic) == basic)
+            .map(|p| fingerprint(&render(&p.sound).unwrap().samples))
+            .fold(0_u64, |h, v| h.rotate_left(7) ^ v);
+        format!("{hash:016x}")
+    };
+    assert_eq!(
+        (combined(true).as_str(), combined(false).as_str()),
+        ("fd8792c1a4d46276", "e63cf11cdad36737")
+    );
 }

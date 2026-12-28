@@ -11,5 +11,5 @@ mod synth;
 pub use error::Error;
 pub use params::{ParamSpec, Params, SPECS, Waveform};
 pub use resample::resample;
-pub use sound::{Category, FORMAT_VERSION, SYNTH_VERSION, Sound, presets};
+pub use sound::{Category, FORMAT_VERSION, Genre, Preset, SYNTH_VERSION, Sound, presets};
 pub use synth::{Rendered, SAMPLE_RATE, render};
